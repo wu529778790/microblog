@@ -4,7 +4,15 @@ vi.mock('astro:middleware', () => ({
   defineMiddleware: <T>(handler: T): T => handler,
 }))
 
-const { isHtmlResponse, shouldApplyDefaultCache, getPageCacheKey, isPostsBotBurst, isPageCacheRefreshRequest } = await import('./middleware')
+const {
+  getPageCacheKey,
+  getLegacyRedirect,
+  isHtmlResponse,
+  isLegacyGonePath,
+  isPageCacheRefreshRequest,
+  isPostsBotBurst,
+  shouldApplyDefaultCache,
+} = await import('./middleware')
 
 describe('middleware response header helpers', () => {
   it('applies default cache to successful responses without cache headers', () => {
@@ -92,6 +100,40 @@ describe('isPageCacheRefreshRequest', () => {
     for (const ua of ['Mozilla/5.0 (Macintosh)', 'facebookexternalhit/1.1', '']) {
       const req = new Request('https://www.shenzjd.com/', { headers: ua ? { 'user-agent': ua } : {} })
       expect(isPageCacheRefreshRequest(req)).toBe(false)
+    }
+  })
+})
+
+describe('legacy WordPress URL handling', () => {
+  it('returns 410 for old WordPress pagination and archive paths', () => {
+    for (const p of [
+      '/index.php',
+      '/index.php/',
+      '/index.php/page/33/',
+      '/index.php/2022/03/09/%E6%9C%80%E5%85%A8%E7%9A%84%E8%BD%AF%E4%BB%B6%E5%BA%93/',
+      '/archives',
+      '/archives/',
+      '/archives/2004',
+    ]) {
+      expect(isLegacyGonePath(p)).toBe(true)
+    }
+  })
+
+  it('leaves the live site routes alone', () => {
+    for (const p of ['/', '/posts/9172', '/tags', '/search/result', '/index.html', '/archival']) {
+      expect(isLegacyGonePath(p)).toBe(false)
+    }
+  })
+
+  it('redirects old feed addresses to the current RSS endpoint', () => {
+    for (const p of ['/feed', '/feed/', '/rss', '/rss/']) {
+      expect(getLegacyRedirect(p)).toBe('/rss.xml')
+    }
+  })
+
+  it('does not redirect unrelated paths', () => {
+    for (const p of ['/', '/rss.xml', '/feed.xml', '/posts/1']) {
+      expect(getLegacyRedirect(p)).toBeNull()
     }
   })
 })

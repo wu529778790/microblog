@@ -44,6 +44,28 @@ function isScanProbe(pathname: string): boolean {
   return DEAD_PATHS.some(re => re.test(pathname))
 }
 
+// 老 WordPress 时代的 URL 空间：/index.php/page/33（历史分页）、/archives/、
+// /archives/2004 等。线上实测每天仍有 1000+ 次请求打进来，全部走 404 渲染
+// 既浪费 CPU，也让搜索引擎反复回访一批已经 permanently 不存在的页面。
+// 410 Gone 是明确的「永久删除」信号，Google 见到后清索引比 404 快得多，
+// 而且响应体是固定小字符串，比 404 页面便宜。
+const LEGACY_GONE_PATHS = [
+  /^\/index\.php(\/|$)/,
+  /^\/archives(\/|$)/,
+]
+
+export function isLegacyGonePath(pathname: string): boolean {
+  return LEGACY_GONE_PATHS.some(re => re.test(pathname))
+}
+
+// 老 WordPress 的订阅地址（/feed、/rss）仍有真实订阅者和爬虫在请求，
+// 站点现在的订阅源是 /rss.xml。直接 410 会把老订阅者打死，301 过去更合理。
+const LEGACY_FEED_ALIASES = new Set(['/feed', '/feed/', '/rss', '/rss/'])
+
+export function getLegacyRedirect(pathname: string): string | null {
+  return LEGACY_FEED_ALIASES.has(pathname) ? '/rss.xml' : null
+}
+
 // Bots that crawl for SEO / AI training benefit from a longer edge cache
 // because their requests are highly repetitive (same URL re-crawled many
 // times per day). Real users get the default 5-min window.
@@ -160,6 +182,29 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // (no response body, no Astro rendering, no cache lookup).
   if (isScanProbe(pathname)) {
     return new Response(null, { status: 444 })
+  }
+
+  // 老 WordPress URL 空间统一 410（固定小响应体 + 一天边缘缓存：这些路径
+  // 永远不会回来，缓存住连渲染和日志分析都不用再看它们）。
+  if (isLegacyGonePath(pathname)) {
+    return new Response('410 Gone: this URL belonged to the pre-Astro WordPress site and will never return.', {
+      status: 410,
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'public, max-age=86400, s-maxage=86400',
+      },
+    })
+  }
+
+  const legacyRedirect = getLegacyRedirect(pathname)
+  if (legacyRedirect) {
+    return new Response(null, {
+      status: 301,
+      headers: {
+        'Location': new URL(legacyRedirect, context.url.origin).toString(),
+        'Cache-Control': 'public, max-age=86400, s-maxage=86400',
+      },
+    })
   }
 
   // AdSense / IAB 爬虫有时会以大小写变体请求 ads.txt（如 Ads.txt、ADS.TXT）。
