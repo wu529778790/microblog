@@ -52,6 +52,10 @@ function isScanProbe(pathname: string): boolean {
 const LEGACY_GONE_PATHS = [
   /^\/index\.php(\/|$)/,
   /^\/archives(\/|$)/,
+  // 老 WP 站点根下的子应用/静态页（xiaobawang、163music、tupian、music），
+  // 线上 5 天日志里该命名空间全部是旧路径与 wp-* 探测，无现站点合法页面。
+  // /shenzjd/xiaobawang/ 曾是访问量最高的漏网 404（外部仍有人链接）。
+  /^\/shenzjd(\/|$)/,
 ]
 
 export function isLegacyGonePath(pathname: string): boolean {

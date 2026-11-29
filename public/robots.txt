@@ -1,3 +1,26 @@
+# 零价值爬虫整体禁抓（2026-11-29 线上日志实测约 1.8 万次/天，占总量 ~15%）：
+# Meta AI 索引（meta-webindexer/meta-externalagent，注意保留 facebookexternalhit
+# 链接预览，它不在此组）、UX 扫描器 Usercentricsbot、AI 索引 KeenableBot/ShapBot/
+# LinkupBot/GeneralRetrievalBot/ImageCrawler、SEO 工具 SemrushBot/AhrefsBot/
+# MJ12bot/dotbot、以及 commoncrawl-video-screen/seznambot。
+# 搜索引擎（Googlebot/bingbot/Baiduspider/Bytespider/Sogou/Yandex/petalbot 等）
+# 与各类链接预览机器人不受影响，走下方 User-agent: * 组。
+User-agent: meta-webindexer
+User-agent: meta-externalagent
+User-agent: Usercentricsbot
+User-agent: KeenableBot
+User-agent: ShapBot
+User-agent: LinkupBot
+User-agent: GeneralRetrievalBot
+User-agent: ImageCrawler
+User-agent: SemrushBot
+User-agent: AhrefsBot
+User-agent: MJ12bot
+User-agent: dotbot
+User-agent: commoncrawl-video-screen
+User-agent: seznambot
+Disallow: /
+
 User-agent: *
 Disallow: /before/
 Disallow: /after/
